@@ -71,6 +71,14 @@ The format is at <https://postmd.turink.com/docs/graph>. Working out what the no
 they connect requires reading the document, which is the calling agent's part; PostMD only draws
 what it finds.
 
+### Keeping the code in the file
+
+A Markdown file can carry the code of the document it was published as, in an HTML comment at its
+top marked `postmd:document`. A later session that opens the file can then tell which document to
+update without being given the address. The format is at <https://postmd.turink.com/docs/api>,
+"Keeping the code in the file". No tool here writes the comment; the calling agent edits its own
+file.
+
 ### Replacing content on a document that has notes
 
 Notes are located by the text they quote, not by a stored position. Replacing a

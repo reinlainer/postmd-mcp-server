@@ -314,7 +314,9 @@ const TOOL_DEFS = [
       "30-day retention period (data.retainedUntil) that extends on each read. Documents " +
       "without a password can be updated or deleted by anyone; password-protected documents " +
       "require the password or the owner's API key. With an API key the document belongs to " +
-      "that member; groupId files it into that group (key with documents:write).",
+      "that member; groupId files it into that group (key with documents:write). The returned " +
+      "docCode can be kept at the top of the source file in a `postmd:document` comment " +
+      "(format at /docs/api) so a later session finds the document.",
     annotations: { title: "Publish document", destructiveHint: false },
     inputSchema: {
       type: "object",
