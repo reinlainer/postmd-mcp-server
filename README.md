@@ -200,4 +200,4 @@ Creates a group and a passworded document, reads it back, updates it, clears the
 
 ## Stack
 
-`@modelcontextprotocol/sdk` **1.30.0**, `dotenv`. **License:** MIT.
+`@modelcontextprotocol/sdk` **1.31.0**, `dotenv`. **License:** MIT.

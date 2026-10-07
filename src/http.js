@@ -21,11 +21,15 @@ const PORT = Number(process.env.PORT || process.env.POSTMD_MCP_PORT || 8080);
 const MCP_PATH = "/mcp";
 
 /**
- * 본문 상한. 문서 본문이 JSON 안에 실려 오므로 업로드 상한보다 넉넉해야 하지만, 열어
+ * 본문 상한. 문서 본문이 JSON 안에 실려 오므로 업로드 상한(문서 하나 1MB)보다 넉넉해야 하지만, 열어
  * 두면 아무나 부르는 자리에서 메모리를 밀어 넣을 수 있다. 실제 문서 크기 판정은 API 가
  * 한다 - 여기는 그 앞의 거친 그물이다.
+ *
+ * 값은 SDK 의 기본 상한(4 MiB)과 같게 두고 전송에도 넘긴다. 아래의 헤더 검사는 Content-Length 만 보므로,
+ * 길이를 밝히지 않은 청크 전송은 SDK 가 같은 값에서 막는다. 둘이 다르면 작은 쪽만 효력이 있어 이 값이
+ * 상한을 잘못 말하게 된다.
  */
-const MAX_BODY = 8 * 1024 * 1024;
+const MAX_BODY = 4 * 1024 * 1024;
 
 function json(res, status, body) {
   const payload = JSON.stringify(body);
@@ -54,7 +58,7 @@ const httpServer = http.createServer(async (req, res) => {
 
   // 요청 하나에 서버 하나. 끝나면 둘 다 닫아 아무것도 남기지 않는다.
   const server = createMcpServer({ remote: true });
-  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, maxRequestBodySize: MAX_BODY });
 
   res.on("close", () => {
     transport.close().catch(() => {});

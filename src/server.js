@@ -330,7 +330,7 @@ const TOOL_DEFS = [
         },
         title: {
           type: "string",
-          description: "Shown in the viewer and link previews. Defaults to fileName without .md.",
+          description: "Shown in the viewer and link previews. Up to 100 characters. Defaults to fileName without .md.",
         },
         fileName: { type: "string", description: "Upload filename, must end in .md. Default document.md." },
         ...DOC_META_PROPS,
@@ -352,7 +352,7 @@ const TOOL_DEFS = [
           type: "string",
           description: "Path to a .md file on the MCP server host, read as UTF-8. Prefer an absolute path.",
         },
-        title: { type: "string", description: "Defaults to the file name without .md." },
+        title: { type: "string", description: "Up to 100 characters. Defaults to the file name without .md." },
         fileName: { type: "string", description: "Upload filename. Defaults to the basename of filePath." },
         ...DOC_META_PROPS,
         groupId: { type: "number", description: "File the document in this group instead of the default group (needs an API key)." },
@@ -363,7 +363,7 @@ const TOOL_DEFS = [
   {
     name: "postmd_create_documents_from_files",
     description:
-      "Publish several .md files in one call (bulk upload). Requires an API key with " +
+      "Publish several .md files in one call (bulk upload), up to 100 files. Requires an API key with " +
       "documents:write. The outer resultCode is 200 even if some files failed — check " +
       "data.succeeded and each entry in data.results.",
     annotations: { title: "Publish documents from files", destructiveHint: false },
@@ -428,7 +428,7 @@ const TOOL_DEFS = [
             "Adding or revising a graph means sending the whole body with the graph comment in it; " +
             "the format is at /docs/graph.",
         },
-        title: { type: "string" },
+        title: { type: "string", description: "Up to 100 characters." },
         fileName: { type: "string", description: "Upload filename when replacing content. Default document.md." },
         ...DOC_META_PROPS,
         currentPassword: {
@@ -455,7 +455,7 @@ const TOOL_DEFS = [
           type: "string",
           description: "Path to a .md file on the MCP server host, read as UTF-8. Prefer an absolute path.",
         },
-        title: { type: "string" },
+        title: { type: "string", description: "Up to 100 characters." },
         fileName: { type: "string", description: "Upload filename. Defaults to the basename of filePath." },
         ...DOC_META_PROPS,
         currentPassword: {
