@@ -43,7 +43,7 @@ Publishing and reading — no key needed:
 | Tool | Purpose |
 |------|---------|
 | `postmd_create_document` | Publish Markdown, get `docCode` + share URL |
-| `postmd_create_document_from_file` | Same, but this server reads a local `filePath` (large files) |
+| `postmd_create_document_from_file` | Same, but this server reads a local `filePath` (large files). With an API key, pictures the file shows by local paths are uploaded with it |
 | `postmd_get_document` | Metadata by `docCode` |
 | `postmd_get_document_raw` | Stored Markdown body (optional `password`) |
 
@@ -52,7 +52,7 @@ Managing documents — key with `documents:write` (or password / no credential f
 | Tool | Purpose |
 |------|---------|
 | `postmd_update_document` | Replace content and/or metadata; can clear password |
-| `postmd_update_document_from_file` | Same, body read from a local `filePath` |
+| `postmd_update_document_from_file` | Same, body read from a local `filePath`, with its local pictures as above |
 | `postmd_delete_document` | Delete a document (no undo) |
 | `postmd_create_documents_from_files` | Bulk-publish several `.md` files in one call |
 | `postmd_move_document_to_group` | Move a document into a group |
@@ -121,6 +121,8 @@ Groups — key with `groups:read` / `groups:write`:
 | `postmd_delete_group` | Delete a group (documents survive) |
 
 For uploads: either pass the full Markdown as the `markdown` argument, or pass a local `filePath` only so this server reads the file. The path must exist on the machine running the MCP server.
+
+**Local pictures.** When a file read from `filePath` shows pictures by local paths (`![chart](./img/chart.png)`, `<img src="chart.png">`) and `POSTMD_API_KEY` is set, the server reads each picture at exactly that path (relative to the file) and uploads it with the document; PostMD replaces those paths in the published text with the pictures' web addresses. The file on disk is not changed. Only PNG, JPEG, GIF, WebP and SVG files are sent, up to 30 images and 10 MB per document; anything else is reported and left as written. Without a key the document is published anonymously and the pictures are not uploaded.
 
 ## Client configuration
 

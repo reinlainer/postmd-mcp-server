@@ -20,6 +20,7 @@ import process from "node:process";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { ListToolsRequestSchema, CallToolRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { createRequire } from "node:module";
+import { collectLocalImages, findImagePaths, isLocalPath } from "./localImages.js";
 
 /**
  * 손으로 적어 두면 어긋난다. 실제로 package.json 이 2.3.0 일 때 여기가 2.2.0 이어서
@@ -242,9 +243,51 @@ function documentForm(a, markdownBuffer) {
   return form;
 }
 
-async function createDocument(ctx, a, markdownBuffer) {
+/**
+ * 파일 도구가 마크다운이 가리키는 로컬 이미지를 함께 싣는다. 이미지는 문서 주인인 회원만 붙일 수 있어 키가 있을 때만
+ * 읽는다. 키 없이 발행하면 익명 문서가 되고 서버가 이미지를 거절하므로, 읽지 않고 그 사실을 알린다.
+ *
+ * @returns {{ images: {path: string, buffer: Buffer, name: string}[], notes: string[] }}
+ */
+async function localImagesFor(ctx, filePath, markdownBuffer) {
+  const markdown = markdownBuffer.toString("utf8");
+  if (!ctx.key) {
+    const local = findImagePaths(markdown).filter(isLocalPath);
+    return {
+      images: [],
+      notes: local.length
+        ? [
+            `${local.length} local image paths were left as they are: images can be uploaded only with an ` +
+              "API key (the document then belongs to that member). Published without a key, the viewer shows " +
+              "a notice in their place.",
+          ]
+        : [],
+    };
+  }
+  const { images, missing, refused } = await collectLocalImages(filePath, markdown);
+  const notes = [];
+  if (missing.length) notes.push(`No file at these paths, left as they are: ${missing.join(", ")}`);
+  for (const r of refused) notes.push(`Not uploaded: ${r.path} — ${r.reason}`);
+  return { images, notes };
+}
+
+function appendImages(form, images) {
+  for (const image of images) {
+    form.append("images", new Blob([image.buffer]), image.name);
+    form.append("imagePaths", image.path);
+  }
+}
+
+/** 응답에 이미지에 관해 알릴 것을 덧붙인다. */
+function withNotes(result, notes) {
+  if (!notes.length) return result;
+  return { ...result, content: [...result.content, { type: "text", text: notes.join("\n") }] };
+}
+
+async function createDocument(ctx, a, markdownBuffer, images = []) {
   const form = documentForm(a, markdownBuffer);
   if (a.groupId != null) form.append("groupId", String(a.groupId));
+  appendImages(form, images);
   const r = await apiFetch(ctx, "/documents", { method: "POST", body: form });
   if (r.json?.resultCode === "200") addShareUrl(ctx, r.json.data);
   return fromEnvelope(r);
@@ -255,9 +298,10 @@ function passwordHeader(a) {
   return pwd ? { "X-Document-Password": String(pwd) } : {};
 }
 
-async function updateDocument(ctx, a, markdownBuffer) {
+async function updateDocument(ctx, a, markdownBuffer, images = []) {
   const form = documentForm(a, markdownBuffer);
   if (a.clearPassword === true) form.append("clearPassword", "true");
+  appendImages(form, images);
   if ([...form.keys()].length === 0) {
     return textErr("Nothing to update: pass new markdown, or at least one metadata field.");
   }
@@ -343,7 +387,9 @@ const TOOL_DEFS = [
     name: "postmd_create_document_from_file",
     description:
       "Same as postmd_create_document, but reads the Markdown from filePath on the machine " +
-      "running this MCP server — use it for large files instead of pasting the body.",
+      "running this MCP server — use it for large files instead of pasting the body. With an API key, " +
+      "the pictures the file shows by local paths are uploaded with it (up to 30 images, 10 MB) and those " +
+      "paths become web addresses in the published text; the file on disk is unchanged.",
     annotations: { title: "Publish document from file", destructiveHint: false },
     inputSchema: {
       type: "object",
@@ -445,7 +491,8 @@ const TOOL_DEFS = [
     name: "postmd_update_document_from_file",
     description:
       "Same as postmd_update_document, but reads the new Markdown from filePath on the " +
-      "machine running this MCP server.",
+      "machine running this MCP server. With an API key, the pictures the file shows by local paths are " +
+      "uploaded with it, as in postmd_create_document_from_file.",
     annotations: { title: "Update document from file", destructiveHint: true },
     inputSchema: {
       type: "object",
@@ -690,7 +737,8 @@ async function runTool(ctx, name, args) {
     case "postmd_create_document_from_file": {
       try {
         const { buffer, suggestedName } = await readLocalFile(a.filePath);
-        return await createDocument(ctx, { ...a, fileName: a.fileName ?? suggestedName }, buffer);
+        const { images, notes } = await localImagesFor(ctx, a.filePath, buffer);
+        return withNotes(await createDocument(ctx, { ...a, fileName: a.fileName ?? suggestedName }, buffer, images), notes);
       } catch (e) {
         return textErr(e instanceof Error ? e.message : String(e));
       }
@@ -745,7 +793,8 @@ async function runTool(ctx, name, args) {
     case "postmd_update_document_from_file": {
       try {
         const { buffer, suggestedName } = await readLocalFile(a.filePath);
-        return await updateDocument(ctx, { ...a, fileName: a.fileName ?? suggestedName }, buffer);
+        const { images, notes } = await localImagesFor(ctx, a.filePath, buffer);
+        return withNotes(await updateDocument(ctx, { ...a, fileName: a.fileName ?? suggestedName }, buffer, images), notes);
       } catch (e) {
         return textErr(e instanceof Error ? e.message : String(e));
       }
